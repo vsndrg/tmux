@@ -3,7 +3,7 @@ return {
   font = wezterm.font('JetBrainsMono Nerd Font Mono', { weight = 'DemiBold' }),
   font_size = 13.0,
   harfbuzz_features = { 'calt=0', 'clig=0', 'liga=0' },
-  window_padding = { left = 10, right = 10, top = 8, bottom = 8 },
+  window_padding = { left = 10, right = 10, top = '0.5cell', bottom = 8 },
   hide_tab_bar_if_only_one_tab = true,
   colors = {
     foreground = '#cdd6f4',
