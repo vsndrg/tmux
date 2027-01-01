@@ -1,0 +1,8 @@
+/plugins/
+/backups/
+/tmux-*/
+/local/
+
+/config/*.zwc*
+
+/config/tmux.conf

@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+# Minimal Linux images often start in the ASCII C locale.
+case "${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}" in
+    C|POSIX) if [ "$(uname -s)" = Linux ]; then export LC_ALL=C.UTF-8; fi ;;
+esac
+VSND_HOME=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+export VSND_HOME
+export PATH="$VSND_HOME/local/bin:$PATH"
+if [ ! -x "$VSND_HOME/local/bin/tmux" ] || [ ! -f "$VSND_HOME/local/powerlevel10k/powerlevel10k.zsh-theme" ]; then
+    echo 'Run ./install.sh first.' >&2
+    exit 1
+fi
+if [ -n "${TMUX:-}" ]; then
+    echo 'Open a terminal outside tmux to launch Vsnd.' >&2
+    exit 1
+fi
+if [ "$#" -eq 0 ]; then set -- new-session -A -s main; fi
+exec "$VSND_HOME/local/bin/tmux" -L vsnd-theme -f "$VSND_HOME/.tmux.conf" "$@"

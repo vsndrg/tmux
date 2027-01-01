@@ -1,0 +1,56 @@
+--- a/screen-redraw.c
++++ b/screen-redraw.c
+@@ -650,6 +650,43 @@
+ 	format_free(ft);
+ 
+ 	return (&wp->border_gc);
++}
++
++/* Keep the active outline continuous through T and cross junctions. */
++static void
++screen_redraw_active_join(struct window_pane *active, u_int x, u_int y,
++    struct grid_cell *gc)
++{
++	struct options		*oo = active->window->options;
++	struct utf8_data	 ud;
++	int			 left, top, vertical, horizontal;
++	wchar_t			 glyph;
++
++	left = (x + 1 == active->xoff);
++	top = (y + 1 == active->yoff);
++	vertical = left || x == active->xoff + active->sx;
++	horizontal = top || y == active->yoff + active->sy;
++	if ((!vertical && !horizontal) ||
++	    x + 1 < active->xoff || x > active->xoff + active->sx ||
++	    y + 1 < active->yoff || y > active->yoff + active->sy)
++		return;
++	if (options_get(oo, "@vsnd-rounded") == NULL ||
++	    strcmp(options_get_string(oo, "@vsnd-rounded"), "on") != 0)
++		return;
++
++	/* Suppress branches from neighbouring panes along a straight edge. */
++	if (!horizontal)
++		glyph = 0x2502; /* │ */
++	else if (!vertical)
++		glyph = 0x2500; /* ─ */
++	else if (top)
++		glyph = left ? 0x256d : 0x256e;
++	else
++		glyph = left ? 0x2570 : 0x256f;
++	if (utf8_fromwc(glyph, &ud) == UTF8_DONE && ud.width == 1) {
++		gc->attr &= ~GRID_ATTR_CHARSET;
++		utf8_copy(&gc->data, &ud);
++	}
+ }
+ 
+ /* Draw a border cell. */
+@@ -701,6 +738,9 @@
+ 			gc.attr ^= GRID_ATTR_REVERSE;
+ 	}
+ 	screen_redraw_border_set(w, wp, ctx->pane_lines, cell_type, &gc);
++	if (ctx->pane_lines == PANE_LINES_SINGLE && (c->flags & CLIENT_UTF8) &&
++	    cell_type >= CELL_TOPJOIN && cell_type <= CELL_JOIN)
++		screen_redraw_active_join(active, x, y, &gc);
+ 
+ 	if (cell_type == CELL_TOPBOTTOM &&
+ 	    (c->flags & CLIENT_UTF8) &&
