@@ -16,6 +16,9 @@ tar xzf "$archive" -C "$build"
 cd "$build/tmux-3.5a"
 patch -p1 < "$root/patches/rounded-active-pane.patch"
 if [ "$(uname -s)" = Darwin ]; then
+    swiftc -O -framework AppKit -framework Carbon "$root/tab-keys.swift" -o vsnd-tab-keys
+    ./vsnd-tab-keys --test
+    mv vsnd-tab-keys "$root/local/bin/vsnd-tab-keys"
     prefix=$(brew --prefix)
     sysconf="$prefix/etc"
     export CPPFLAGS="-I$prefix/opt/libevent/include -I$prefix/opt/ncurses/include -I$prefix/opt/utf8proc/include"

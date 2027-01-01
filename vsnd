@@ -15,5 +15,9 @@ if [ -n "${TMUX:-}" ]; then
     echo 'Open a terminal outside tmux to launch Vsnd.' >&2
     exit 1
 fi
-if [ "$#" -eq 0 ]; then set -- new-session -A -s main; fi
+if [ "$#" -eq 0 ]; then
+    start="$HOME/Home"
+    [ -d "$start" ] || start="$HOME"
+    set -- new-session -A -s main -c "$start"
+fi
 exec "$VSND_HOME/local/bin/tmux" -L vsnd-theme -f "$VSND_HOME/.tmux.conf" "$@"

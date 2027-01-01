@@ -27,3 +27,47 @@ typeset -g POWERLEVEL9K_STATUS_{ERROR,ERROR_SIGNAL,ERROR_PIPE,OK_PIPE}_VISUAL_ID
 typeset -g POWERLEVEL9K_{COMMAND_EXECUTION_TIME,BACKGROUND_JOBS,DIRENV,VIRTUALENV,ANACONDA,PYENV,NIX_SHELL}_FOREGROUND='#c1c1c6'
 typeset -g POWERLEVEL9K_{KUBECONTEXT_DEFAULT,TERRAFORM,AWS_DEFAULT,AZURE,GCLOUD,CONTEXT,CONTEXT_REMOTE,CONTEXT_REMOTE_SUDO}_FOREGROUND='#64b5ff'
 typeset -g POWERLEVEL9K_CONTEXT_ROOT_FOREGROUND='#ffb454'
+
+# Only shells opened by our new-tab keys are disposable. Let the shell
+# decide at its first prompt, so tmux never kills a process or pending input.
+if [[ ${VSND_FRESH_TAB-} == 1 && -n ${TMUX_PANE-} && -o interactive ]]; then
+  unset VSND_FRESH_TAB
+  autoload -Uz add-zle-hook-widget
+
+  _vsnd_keep_tab() {
+    print -n -- $'\e[?1004l'
+    if [[ $KEYMAP == vsnd-fresh ]]; then zle -K main; fi
+    add-zle-hook-widget -d line-init _vsnd_watch_tab
+    add-zle-hook-widget -d line-pre-redraw _vsnd_tab_input
+    add-zle-hook-widget -d line-finish _vsnd_keep_tab
+    typeset -g _vsnd_tab_used=1
+    command tmux set-option -wu -t "$TMUX_PANE" @vsnd-fresh 2>/dev/null
+  }
+  _vsnd_tab_input() {
+    if [[ -n $BUFFER ]]; then _vsnd_keep_tab; fi
+  }
+  _vsnd_check_tab() {
+    [[ -z ${_vsnd_tab_used-} && -z $BUFFER && -z $PREBUFFER ]] || return 0
+    (( ! PENDING && ! KEYS_QUEUED_COUNT )) || return 0
+    local state
+    state=$(command tmux display-message -p -t "$TMUX_PANE" \
+      '#{window_active}:#{window_panes}:#{automatic-rename}:#{window_linked}:#{pane_pid}') || return 0
+    if [[ $state == "0:1:1:0:$$" ]]; then
+      builtin exit
+    fi
+    if [[ $state != "1:1:1:0:$$" ]]; then _vsnd_keep_tab; fi
+    return 0
+  }
+  _vsnd_watch_tab() {
+    bindkey -N vsnd-fresh main
+    bindkey -M vsnd-fresh $'\e[O' _vsnd_check_tab
+    bindkey -M vsnd-fresh $'\e[I' _vsnd_check_tab
+    zle -K vsnd-fresh
+    print -n -- $'\e[?1004h'
+    _vsnd_check_tab
+  }
+  zle -N _vsnd_check_tab
+  add-zle-hook-widget line-init _vsnd_watch_tab
+  add-zle-hook-widget line-pre-redraw _vsnd_tab_input
+  add-zle-hook-widget line-finish _vsnd_keep_tab
+fi
